@@ -48,6 +48,7 @@
   "panel.settings": "Settings",
   "panel.reached": "reached",
   "panel.unknown": "unknown",
+  "panel.usageProblem": "Exact limits failed ({0}), showing an estimate",
 
   "tab.look": "Look",
   "tab.bed": "Bed",

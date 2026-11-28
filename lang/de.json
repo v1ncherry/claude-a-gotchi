@@ -48,6 +48,7 @@
   "panel.settings": "Einstellungen",
   "panel.reached": "erreicht",
   "panel.unknown": "unbekannt",
+  "panel.usageProblem": "Genaue Abfrage klappt nicht ({0}), Schätzung",
 
   "tab.look": "Aussehen",
   "tab.bed": "Bett",

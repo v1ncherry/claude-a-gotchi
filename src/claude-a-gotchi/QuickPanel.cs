@@ -85,8 +85,10 @@ sealed class QuickPanel : PaintedForm
         var lim = pet.Limits();
         LimitRow(g, card, card.Y + S(10), Loc.T("panel.fiveHours"), lim.P5, lim.Est5);
         LimitRow(g, card, card.Y + S(46), Loc.T("panel.week"), lim.PW, lim.EstW);
-        string note = lim.Reset + " · " + lim.Tokens + (lim.Est5 || lim.EstW ? " · " + Loc.T("panel.estimated") : "");
-        Ui.Text(g, note, Ui.F(S(11.5f)), Theme.Muted, new RectangleF(card.X + S(14), card.Y + S(84), card.Width - S(28), S(18)));
+        // If the exact query is switched on but fails, say so instead of silently showing the estimate.
+        string note = lim.Problem != null ? Loc.T("panel.usageProblem", lim.Problem)
+                    : lim.Reset + " · " + lim.Tokens + (lim.Est5 || lim.EstW ? " · " + Loc.T("panel.estimated") : "");
+        Ui.Text(g, note, Ui.F(S(11.5f)), lim.Problem != null ? Theme.Danger : Theme.Muted, new RectangleF(card.X + S(14), card.Y + S(84), card.Width - S(28), S(18)));
         y += S(112) + S(12);
 
         // Main actions

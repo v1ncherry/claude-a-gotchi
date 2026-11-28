@@ -57,7 +57,9 @@ static class Program
     static int RunGui()
     {
         using var mutex = new Mutex(true, "Local\\claude-a-gotchi.single", out bool first);
-        if (!first) return 0;
+        if (!first) { AppPaths.LogLine("Launch skipped, already running"); return 0; }
+        AppPaths.LogLine("Launch " + AppInfo.VersionText + " (pid " + Environment.ProcessId + ", " + (Environment.GetCommandLineArgs().Length > 1 ? "with arguments" : "no arguments") + ")");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => AppPaths.LogLine("Crash: " + e.ExceptionObject);
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);

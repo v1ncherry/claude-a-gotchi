@@ -23,7 +23,8 @@ sealed class JumpState
 
 sealed class Particle { public string T; public double X, H, Vx, Vh, Life, Age; }
 
-sealed record LimitInfo(double? P5, bool Est5, double? PW, bool EstW, string Reset, string Tokens, bool Reached);
+// Problem: why the exact limit query does not work right now (null = fine or switched off)
+sealed record LimitInfo(double? P5, bool Est5, double? PW, bool EstW, string Reset, string Tokens, bool Reached, string Problem = null);
 
 // A see-through, borderless window in the bottom right corner of the chosen screen.
 // Only Clawd, his bed and the limit plate are visible and clickable; clicks pass through everything else.
@@ -94,7 +95,8 @@ sealed class PetForm : Form
     double? est5, estW;
     string localLimitType = "";
     bool scanning;
-    double nextUsage, nextLocal, nextPlat, nextTop, nextState, nextUpdate = 30_000;
+    double nextUsage, nextLocal, nextPlat, nextTop, nextState, nextUpdate = 30_000, nextAlive = 3_600_000;
+    DateTime lastFailLog = DateTime.MinValue;
     long lastStateT;
     bool hiddenForFullscreen;
     IntPtr lastFg;
@@ -143,7 +145,7 @@ sealed class PetForm : Form
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnPrefChanged;
     }
 
-    void OnDisplayChanged(object sender, EventArgs e) { if (IsHandleCreated) BeginInvoke(new Action(DoLayout)); }
+    void OnDisplayChanged(object sender, EventArgs e) { AppPaths.LogLine("Display settings changed"); if (IsHandleCreated) BeginInvoke(new Action(DoLayout)); }
     void OnPrefChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e) => Theme.Apply();
 
     protected override bool ShowWithoutActivation => true;
@@ -311,6 +313,7 @@ sealed class PetForm : Form
         if (now > nextState) { nextState = now + 400; PollState(now); }
         if (st.UsageEnabled && now > nextUsage) FetchUsage(now);
         if (now > nextLocal && !scanning) ScanLocal(now);
+        if (now > nextAlive) { nextAlive = now + 3_600_000; AppPaths.LogLine("Still running, limit request: " + (st.UsageEnabled ? usage.Status : "off") + ", hidden: " + hiddenForFullscreen); }
         if (now > nextUpdate) { nextUpdate = now + 3_600_000; Updates.CheckAsync(st, () => { if (IsHandleCreated) BeginInvoke(new Action(() => studio?.Invalidate())); }); }
 
         var cp = Cursor.Position;
@@ -337,10 +340,16 @@ sealed class PetForm : Form
         Task.Run(async () =>
         {
             var u = await UsageService.FetchAsync();
-            if (IsHandleCreated) BeginInvoke(new Action(() =>
+            if (!IsHandleCreated) { AppPaths.LogLine("Limit request finished, but the window is gone: " + u.Status); return; }
+            BeginInvoke(new Action(() =>
             {
-                if (u.Status != usage.Status || u.FiveHour != usage.FiveHour)
+                // Changes are always logged; a failure that keeps repeating once an hour, so a silent stop shows up in the log.
+                bool failing = u.Status != "ok";
+                if (u.Status != usage.Status || u.FiveHour != usage.FiveHour || (failing && DateTime.UtcNow - lastFailLog > TimeSpan.FromHours(1)))
+                {
                     AppPaths.LogLine("Limit request: " + u.Status + (u.FiveHour.HasValue ? ", 5 h = " + u.FiveHour.Value.ToString("0.#") + " %" : ""));
+                    if (failing) lastFailLog = DateTime.UtcNow;
+                }
                 usage = u;
                 if (u.FiveReset.HasValue)
                 {
@@ -910,7 +919,8 @@ sealed class PetForm : Form
         }
         string r = reached ? Loc.T("limit.freeAt", LimitWhen()) : reset.HasValue ? Loc.T("limit.reset", Loc.Time(reset.Value)) : Loc.T("limit.noWindow");
         string tok = localTokens >= 0 ? Loc.T("limit.tokens", Loc.Tokens(localTokens)) : Loc.T("limit.reading");
-        return new LimitInfo(p5, e5, pw, ew, r, tok, reached);
+        string problem = st.UsageEnabled && !demo && usage.Status != "ok" && usage.Status != "not asked yet" ? usage.Status : null;
+        return new LimitInfo(p5, e5, pw, ew, r, tok, reached, problem);
     }
 
     public string ProjectName => demo ? "my-project" : Directory.Exists(lastCwd) ? Path.GetFileName(lastCwd.TrimEnd('\\', '/')) : Loc.T("project.home");
