@@ -91,7 +91,7 @@ Woher die Zahlen kommen:
 
 ## Datenschutz
 
-- **Hooks:** Claude Code startet `claude-a-gotchi.exe --hook <Ereignis>`, wenn du etwas abschickst, nach Werkzeugaufrufen, bei Benachrichtigungen und wenn es fertig ist. Der Hook behält nur das Ereignis, den Arbeitsordner und ob ein Werkzeug einen Fehler gemeldet hat, und schreibt das nach `%LOCALAPPDATA%\claude-a-gotchi\state.json`. Ein Aufruf dauert etwa 60 ms.
+- **Hooks:** Claude Code startet `claude-a-gotchi.exe --hook <Ereignis>`, wenn du etwas abschickst, nach Werkzeugaufrufen, bei Benachrichtigungen und wenn es fertig ist. Der Hook behält nur das Ereignis, den Arbeitsordner und ob ein Werkzeug einen Fehler gemeldet hat, und schreibt das nach `%USERPROFILE%\.claude-a-gotchi\state.json`. Ein Aufruf dauert etwa 60 ms.
 - **Lokale Protokolle** werden nur auf deinem Rechner gelesen. Nichts daraus verlässt ihn.
 - **Netzwerk:** Ist *Limit genau anzeigen* an, geht alle 5 Minuten eine Anfrage mit deinem Claude-Code-Token an `api.anthropic.com`. Einmal am Tag fragt die App bei der öffentlichen GitHub-API, ob es eine neue Version gibt. Sonst nichts, keine Statistik, keine Telemetrie.
 - **Deine Claude-Code-Einstellungen:** Die Hooks werden in `~/.claude/settings.json` eingetragen, eine Sicherung liegt daneben als `settings.json.claude-a-gotchi-backup`. Geändert oder entfernt werden nur Clawds eigene Einträge.
@@ -123,7 +123,7 @@ pixels:
   PPPPPPPYPP
 ```
 
-Jeder Buchstabe ist ein Pixel in der Farbe, die unter `colors` steht, `.` ist durchsichtig. Zum Ausprobieren klickst du im Tab *Aussehen* auf **Eigene Kostüme machen …**. Das öffnet `%LOCALAPPDATA%\claude-a-gotchi\costumes`. Speicher deine Datei dort und geh zurück ins Einstellungsfenster. Willst du sie mit allen teilen, öffne einen Pull Request: Ein Bot antwortet mit einem Vorschaubild, auf dem Clawd sie trägt.
+Jeder Buchstabe ist ein Pixel in der Farbe, die unter `colors` steht, `.` ist durchsichtig. Zum Ausprobieren klickst du im Tab *Aussehen* auf **Eigene Kostüme machen …**. Das öffnet `%USERPROFILE%\.claude-a-gotchi\costumes`. Speicher deine Datei dort und geh zurück ins Einstellungsfenster. Willst du sie mit allen teilen, öffne einen Pull Request: Ein Bot antwortet mit einem Vorschaubild, auf dem Clawd sie trägt.
 
 ## Mitmachen
 

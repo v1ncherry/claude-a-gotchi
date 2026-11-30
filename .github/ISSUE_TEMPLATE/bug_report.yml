@@ -26,5 +26,5 @@ body:
     id: log
     attributes:
       label: Log
-      description: The last lines of %LOCALAPPDATA%\claude-a-gotchi\log.txt, if anything looks related.
+      description: The last lines of %USERPROFILE%\.claude-a-gotchi\log.txt, if anything looks related.
       render: text

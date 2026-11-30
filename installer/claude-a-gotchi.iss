@@ -106,5 +106,8 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
     if (not UninstallSilent) and (MsgBox(CustomMessage('RemoveData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
+    begin
+      DelTree(ExpandConstant('{%USERPROFILE}\.claude-a-gotchi'), True, True, True);
       DelTree(ExpandConstant('{localappdata}\claude-a-gotchi'), True, True, True);
+    end;
 end;

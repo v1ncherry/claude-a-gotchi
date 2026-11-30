@@ -91,7 +91,7 @@ Where the numbers come from:
 
 ## Privacy
 
-- **Hooks:** Claude Code starts `claude-a-gotchi.exe --hook <event>` on prompt submit, after tool calls, on notifications and when it stops. The hook keeps only the event, the working folder and whether a tool reported an error, and writes them to `%LOCALAPPDATA%\claude-a-gotchi\state.json`. One call takes about 60 ms.
+- **Hooks:** Claude Code starts `claude-a-gotchi.exe --hook <event>` on prompt submit, after tool calls, on notifications and when it stops. The hook keeps only the event, the working folder and whether a tool reported an error, and writes them to `%USERPROFILE%\.claude-a-gotchi\state.json`. One call takes about 60 ms.
 - **Local logs** are read only on your computer. Nothing from them leaves it.
 - **Network:** with *exact limits* switched on, one request every 5 minutes to `api.anthropic.com` with your Claude Code token. Once a day, one request to the public GitHub API to see if there is a newer release. Nothing else. No analytics, no telemetry.
 - **Your Claude Code settings:** the hooks are added to `~/.claude/settings.json`, and a backup is saved next to it as `settings.json.claude-a-gotchi-backup`. Only Clawd's own entries are ever changed or removed.
@@ -123,7 +123,7 @@ pixels:
   PPPPPPPYPP
 ```
 
-Each letter is one pixel in the color listed under `colors`. `.` is see-through. To try it out, click **Make your own costumes …** in the *Look* tab. That opens `%LOCALAPPDATA%\claude-a-gotchi\costumes`. Save your file there, then come back to the settings window. To share it with everyone, open a pull request: a bot answers with a preview picture of Clawd wearing it.
+Each letter is one pixel in the color listed under `colors`. `.` is see-through. To try it out, click **Make your own costumes …** in the *Look* tab. That opens `%USERPROFILE%\.claude-a-gotchi\costumes`. Save your file there, then come back to the settings window. To share it with everyone, open a pull request: a bot answers with a preview picture of Clawd wearing it.
 
 ## Contributing
 

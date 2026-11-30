@@ -109,10 +109,10 @@ Not sure? Just try it: the app and the pull request preview show you exactly whe
 ### Try it on your computer
 
 1. In the app, open the settings (click Clawd's bed → *Customize*) and click **Make your own costumes …** at the bottom of the *Look* tab.
-2. Save your `.txt` file into the folder that opens (`%LOCALAPPDATA%\claude-a-gotchi\costumes`).
+2. Save your `.txt` file into the folder that opens (`%USERPROFILE%\.claude-a-gotchi\costumes`).
 3. Switch back to the settings window. It reloads the costume files every time it becomes active, and your costume appears in the list. A file with the same `type` and `id` as a built-in costume replaces it.
 
-If it does not show up, there is a mistake in the file: `%LOCALAPPDATA%\claude-a-gotchi\log.txt` says which.
+If it does not show up, there is a mistake in the file: `%USERPROFILE%\.claude-a-gotchi\log.txt` says which.
 
 You can also render a preview picture yourself:
 
@@ -137,7 +137,7 @@ All texts live in [`lang/`](lang), one JSON file per language:
 1. Copy `lang/en.json` to `lang/<code>.json`, using the two-letter code of your language (`fr`, `es`, `ja`, …).
 2. Set `"_code"` to that code and `"_name"` to the language's own name (`"Français"`).
 3. Translate the values, not the keys. Keep `{0}` placeholders where they are. The `fmt.*` entries are number and time formats ([.NET format strings](https://learn.microsoft.com/dotnet/standard/base-types/custom-date-and-time-format-strings)).
-4. To test it without building: put the file into `%LOCALAPPDATA%\claude-a-gotchi\lang\` and pick the language in *Settings → Language* (restart Clawd after changes).
+4. To test it without building: put the file into `%USERPROFILE%\.claude-a-gotchi\lang\` and pick the language in *Settings → Language* (restart Clawd after changes).
 5. Open a pull request. Missing texts fall back to English, so a partial translation is fine.
 
 You can also add translated costume names (`name.fr: …`) to the files in `costumes/`.

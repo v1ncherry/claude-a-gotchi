@@ -19,7 +19,16 @@ static class AppInfo
 static class AppPaths
 {
     static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-    public static string Data => Path.Combine(Local, AppInfo.Name);
+    static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    // Data lives next to ~/.claude, not in AppData: the Claude desktop app is a Store (MSIX) package, and Windows
+    // redirects AppData writes of everything started from it (the Claude Code hooks!) into the package's own folder.
+    // The app itself runs outside the package, so with AppData the two would never see each other's files.
+    public static string Data => Path.Combine(Home, "." + AppInfo.Name);
+
+    // Earlier 1.0.x versions used %LOCALAPPDATA%\claude-a-gotchi, and inside the Claude package that was redirected here:
+    public static string OldLocalData => Path.Combine(Local, AppInfo.Name);
+    public static string PackagedLocalData => Path.Combine(Local, "Packages", "Claude_pzs8sxrjxfjjc", "LocalCache", "Local", AppInfo.Name);
     public static string State => Path.Combine(Data, "state.json");
     public static string SettingsFile => Path.Combine(Data, "settings.json");
     public static string Log => Path.Combine(Data, "log.txt");
@@ -108,10 +117,46 @@ static class Autostart
     }
 }
 
-// One-time move from the unpublished "Claudegotchi" to claude-a-gotchi: settings, hooks and autostart.
+// One-time moves: from the unpublished "Claudegotchi", and from the AppData folders of 1.0.0/1.0.1.
 static class Migration
 {
     public static void Run()
+    {
+        MoveFromAppData();
+        FromClaudegotchi();
+    }
+
+    // Takes the newest settings.json of the two old AppData folders, plus own costumes and translations.
+    static void MoveFromAppData()
+    {
+        try
+        {
+            if (File.Exists(AppPaths.SettingsFile)) return;
+            var olds = new[] { AppPaths.OldLocalData, AppPaths.PackagedLocalData }.Where(Directory.Exists).ToList();
+            if (olds.Count == 0) return;
+            Directory.CreateDirectory(AppPaths.Data);
+            var newest = olds.Select(d => new FileInfo(Path.Combine(d, "settings.json"))).Where(f => f.Exists)
+                             .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+            if (newest != null) File.Copy(newest.FullName, AppPaths.SettingsFile);
+            foreach (var d in olds)
+                foreach (var sub in new[] { "costumes", "lang" })
+                {
+                    string src = Path.Combine(d, sub);
+                    if (!Directory.Exists(src)) continue;
+                    foreach (var f in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
+                    {
+                        string dst = Path.Combine(AppPaths.Data, sub, Path.GetRelativePath(src, f));
+                        Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                        if (!File.Exists(dst)) File.Copy(f, dst);
+                    }
+                }
+            AppPaths.LogLine("Moved data to " + AppPaths.Data + (newest != null ? ", settings from " + newest.DirectoryName : ""));
+            foreach (var d in olds) TryDelete(d);
+        }
+        catch (Exception ex) { AppPaths.LogLine("Moving the data folder failed: " + ex.Message); }
+    }
+
+    static void FromClaudegotchi()
     {
         try
         {

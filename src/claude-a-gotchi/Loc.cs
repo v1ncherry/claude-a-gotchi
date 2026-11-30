@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace ClaudeAGotchi;
 
 // Translations. Each language is a flat JSON file (lang/en.json, lang/de.json, ...) built into the program.
-// Files in %LOCALAPPDATA%\claude-a-gotchi\lang override or add languages without rebuilding.
+// Files in %USERPROFILE%\.claude-a-gotchi\lang override or add languages without rebuilding.
 static class Loc
 {
     sealed record Lang(string Code, string Name, Dictionary<string, string> Texts);
