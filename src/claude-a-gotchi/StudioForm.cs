@@ -206,8 +206,8 @@ sealed class StudioForm : PaintedForm
         y += S(38) + S(16);
 
         Section(g, Loc.T("look.side"), x0, ref y, cw);
-        Segmented(g, new RectangleF(x0, y, cw, S(38)), new[] { Loc.T("look.left"), Loc.T("look.right") }, St.Side == "left" ? 0 : 1,
-            i => { St.Side = i == 0 ? "left" : "right"; Changed(); pet.Rehome(); });
+        Segmented(g, new RectangleF(x0, y, cw, S(38)), new[] { Loc.T("look.left"), Loc.T("look.right"), Loc.T("look.taskbar") }, St.Side == "left" ? 0 : St.Side == "taskbar" ? 2 : 1,
+            i => { St.Side = i == 0 ? "left" : i == 2 ? "taskbar" : "right"; Changed(); pet.Rehome(); });
         y += S(38) + S(14);
 
         Link(g, Loc.T("look.ownCostumes"), x0, y, Theme.Accent, OpenCostumeFolder);

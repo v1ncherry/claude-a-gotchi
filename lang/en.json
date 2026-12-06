@@ -83,6 +83,7 @@
   "look.side": "Where Clawd lives",
   "look.left": "Bottom left",
   "look.right": "Bottom right",
+  "look.taskbar": "In the taskbar",
 
   "settings.hooks": "React to Claude Code",
   "settings.hooksDesc": "Hooks in Claude Code, active from the next session.",

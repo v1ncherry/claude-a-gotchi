@@ -51,7 +51,8 @@ sealed class PetForm : Form
     int W, H, k = 3;
     double s = 1, bedL, standX, last, homeL, homeR, homeTop;
     bool Left => st.Side == "left";      // home corner: bottom left instead of bottom right
-    bool BedOn => st.ShowBed;
+    bool inBar;                          // taskbar mode is active (a taskbar was found at the bottom of the screen)
+    bool BedOn => st.ShowBed && !inBar;
     Rectangle prevDirty;
     bool fullRedraw = true;
     Rectangle area;   // whole work area of the screen (screen coordinates)
@@ -204,10 +205,15 @@ sealed class PetForm : Form
     Screen TargetScreen()
     {
         var all = Screen.AllScreens;
-        return all.FirstOrDefault(x => x.DeviceName == st.ScreenName)
+        var sc = all.FirstOrDefault(x => x.DeviceName == st.ScreenName)
             ?? all.FirstOrDefault(x => !x.Primary)
             ?? Screen.PrimaryScreen;
+        // Taskbar mode needs a screen with a taskbar at the bottom; if the chosen one has none, use the main screen.
+        if (st.Side == "taskbar" && !HasBottomTaskbar(sc)) sc = all.FirstOrDefault(HasBottomTaskbar) ?? sc;
+        return sc;
     }
+
+    static bool HasBottomTaskbar(Screen sc) => sc.Bounds.Bottom - sc.WorkingArea.Bottom >= 24;
 
     public string ScreenDevice => TargetScreen().DeviceName;
 
@@ -219,8 +225,21 @@ sealed class PetForm : Form
         // Positions are computed on the whole screen (above the taskbar), so Clawd can be carried anywhere.
         // The window itself mostly covers only his home in the bottom right corner and grows to full screen when needed.
         area = wa;
-        W = wa.Width; H = wa.Height;
-        k = Math.Max(1, (int)Math.Round(Sizes[Sizes.ContainsKey(st.Size) ? st.Size : "small"] * s));
+        inBar = st.Side == "taskbar" && HasBottomTaskbar(sc);
+        int trayX = 0;
+        if (inBar)
+        {
+            // Taskbar mode: the area is the taskbar strip plus some room above it for hats and particles.
+            // Clawd is always mini here, his feet stand a few pixels above the bottom edge.
+            int barTop = wa.Bottom, room = (int)(40 * s);
+            area = Rectangle.FromLTRB(sc.Bounds.Left, barTop - room, sc.Bounds.Right, sc.Bounds.Bottom - (int)Math.Round(4 * s));
+            trayX = Native.TrayLeft(sc.Bounds) - area.Left;
+            if (trayX <= 0 || trayX > area.Width) trayX = area.Width - (int)(320 * s);
+        }
+        else if (st.Side == "taskbar") AppPaths.LogLine("Taskbar mode: no taskbar at the bottom of a screen, using the corner");
+        W = area.Width; H = area.Height;
+        k = inBar ? Math.Max(1, (int)Math.Round(2 * s))
+                  : Math.Max(1, (int)Math.Round(Sizes[Sizes.ContainsKey(st.Size) ? st.Size : "small"] * s));
         art.K = k;
         bg?.Dispose(); surf?.Dispose();
         surf = new LayeredSurface(W, H);
@@ -230,7 +249,15 @@ sealed class PetForm : Form
         art.G = bg;
         // Bed (or, without bed, the limit plate) sits in the home corner; Clawd stands next to it before hopping in.
         double edge = 12 * k + 8 * s;
-        if (Left)
+        if (inBar)
+        {
+            // Plate just left of the clock and tray icons; Clawd may roam the whole bar up to it.
+            bedL = trayX - 33 * k - 10 * s;
+            standX = bedL - 24 * k;
+            homeL = 12 * k;
+            homeR = W - 12 * k;
+        }
+        else if (Left)
         {
             bedL = Math.Round(24 * s + 11 * k);
             standX = bedL + 43 * k;
@@ -246,7 +273,8 @@ sealed class PetForm : Form
         }
         homeTop = Math.Min(H, 560 * s);
         // Without a bed he still keeps clear of the plate, which stands where the bed was.
-        double fx1 = Left ? (BedOn ? standX : bedL + 46 * k) : edge, fx2 = !Left ? (BedOn ? standX : bedL - 24 * k) : W - edge;
+        double fx1 = inBar ? edge : Left ? (BedOn ? standX : bedL + 46 * k) : edge;
+        double fx2 = inBar ? standX : !Left ? (BedOn ? standX : bedL - 24 * k) : W - edge;
         plats["floor"] = new Platform { Id = "floor", H = 0, X1 = fx1, X2 = fx2, Home = true };
         fullRedraw = true;
         view = Rectangle.Empty;
@@ -257,6 +285,7 @@ sealed class PetForm : Form
 
     Rectangle HomeView()
     {
+        if (inBar) return new Rectangle(0, 0, W, H);
         int top = Math.Max(0, H - (int)homeTop - 48 * k), wd = (int)(640 * s) + 24 * k;
         return Left ? Rectangle.FromLTRB(0, top, Math.Min(W, wd), H) : Rectangle.FromLTRB(Math.Max(0, W - wd), top, W, H);
     }
@@ -276,6 +305,13 @@ sealed class PetForm : Form
     void RefreshPlatforms()
     {
         var fb = area;
+        if (inBar)
+        {
+            // No window edges in the taskbar: only the floor.
+            foreach (var id in plats.Keys.Where(x => x != "floor").ToList()) plats.Remove(id);
+            if (plat != "floor" && jump == null && !held && !flying) { plat = "floor"; ph = 0; }
+            return;
+        }
         // Window edges between the screen side and the bed corner (the plate needs that space too).
         int leftLimit = Left ? fb.Left + (int)(bedL + 34 * k + 4 * s) : fb.Left;
         int rightLimit = Left ? fb.Right : fb.Left + (int)(bedL - 4 * s);
@@ -333,7 +369,7 @@ sealed class PetForm : Form
         }
         if (now > nextTop)
         {
-            nextTop = now + 1500;
+            nextTop = now + (inBar ? 300 : 1500);   // the taskbar comes to the front when clicked: get back over it quickly
             if (!hiddenForFullscreen) Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         }
         if (now > nextFull) { nextFull = now + 500; CheckFullscreen(); }
@@ -813,6 +849,7 @@ sealed class PetForm : Form
     void OpenPanelAtBed()
     {
         int top = (!BedOn ? 19 : st.BedFrame == "canopy" ? 64 : 49) * k;
+        if (inBar) top = H + (int)(8 * s);   // in the taskbar the panel opens above the bar
         TogglePanel(new Point(area.Left + (int)(bedL + 15 * k), area.Top + H - top));
     }
 

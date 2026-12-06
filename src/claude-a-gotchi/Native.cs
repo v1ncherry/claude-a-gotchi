@@ -68,6 +68,25 @@ static class Native
     public static readonly IntPtr HWND_TOPMOST = new(-1);
     public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+
+    // Left edge of the tray icons and clock in the taskbar on this screen (0 if not found).
+    public static int TrayLeft(Rectangle screen)
+    {
+        foreach (var cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+        {
+            IntPtr bar = IntPtr.Zero;
+            while ((bar = FindWindowEx(IntPtr.Zero, bar, cls, null)) != IntPtr.Zero)
+            {
+                if (!GetWindowRect(bar, out var r) || !screen.Contains(new Point((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2))) continue;
+                var tray = FindWindowEx(bar, IntPtr.Zero, "TrayNotifyWnd", null);
+                if (tray != IntPtr.Zero && GetWindowRect(tray, out var tr)) return tr.Left;
+                return 0;
+            }
+        }
+        return 0;
+    }
+
     public static string ClassOf(IntPtr h)
     {
         var sb = new StringBuilder(256);
