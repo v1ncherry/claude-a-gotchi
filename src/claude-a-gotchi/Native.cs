@@ -62,7 +62,8 @@ static class Native
     public const int WS_EX_LAYERED = 0x80000;
     public const uint ULW_ALPHA = 2;
 
-    public const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80;
+    public const int GWL_EXSTYLE = -20, GWL_STYLE = -16, WS_EX_TOOLWINDOW = 0x80, WS_EX_TOPMOST = 0x8, WS_EX_TRANSPARENT = 0x20;
+    public const long WS_MAXIMIZE = 0x01000000;
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
     public static readonly IntPtr HWND_TOPMOST = new(-1);
     public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
@@ -141,6 +142,38 @@ static class WindowScanner
             list.Add(new Edge(h, top, best.a, best.b, IsWork(h), r.Left));
         }
         return list;
+    }
+
+    // True if the top-most real window on this screen covers all of it (fullscreen game, video, Discord in F11 ...).
+    // Skipped on the way down: our own windows, invisible, minimized or cloaked ones, click-through overlays,
+    // tool windows, small always-on-top windows (picture-in-picture, overlays) and the desktop itself.
+    public static bool FullscreenOnTop(Rectangle screen, int ownPid)
+    {
+        bool full = false, done = false;
+        Native.EnumWindows((h, _) =>
+        {
+            try
+            {
+                if (!Native.IsWindowVisible(h) || Native.IsIconic(h)) return true;
+                Native.GetWindowThreadProcessId(h, out uint pid);
+                if (pid == ownPid) return true;
+                long ex = Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE).ToInt64();
+                if ((ex & (Native.WS_EX_TOOLWINDOW | Native.WS_EX_TRANSPARENT)) != 0) return true;
+                if (Native.DwmGetWindowAttribute(h, Native.DWMWA_CLOAKED, out int cloaked, 4) == 0 && cloaked != 0) return true;
+                if (SkipClasses.Contains(Native.ClassOf(h))) return true;
+                if (!Native.GetWindowRect(h, out var r)) return true;
+                var rect = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+                if (!rect.IntersectsWith(screen) || rect.Width < 100 || rect.Height < 60) return true;
+                bool covers = rect.Left <= screen.Left && rect.Top <= screen.Top && rect.Right >= screen.Right && rect.Bottom >= screen.Bottom;
+                long style = Native.GetWindowLongPtr(h, Native.GWL_STYLE).ToInt64();
+                if (covers && (style & Native.WS_MAXIMIZE) != 0) covers = false;          // maximized with a hidden taskbar is not fullscreen
+                if (!covers && (ex & Native.WS_EX_TOPMOST) != 0) return true;              // small always-on-top window: look further down
+                full = covers; done = true;
+                return false;
+            }
+            catch { return true; }
+        }, IntPtr.Zero);
+        return done && full;
     }
 
     static List<(int a, int b)> Subtract(List<(int a, int b)> segs, int l, int r)

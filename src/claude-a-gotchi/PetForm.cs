@@ -96,7 +96,10 @@ sealed class PetForm : Form
     string localLimitType = "";
     bool scanning;
     double nextUsage, nextLocal, nextPlat, nextTop, nextState, nextUpdate = 30_000, nextAlive = 3_600_000;
-    DateTime lastFailLog = DateTime.MinValue;
+    DateTime lastFailLog = DateTime.MinValue, lastRenew = DateTime.MinValue, credStamp;
+    volatile bool fetching;
+    double nextFull;
+    double nextCredCheck;
     long lastStateT;
     bool hiddenForFullscreen;
     IntPtr lastFg;
@@ -306,11 +309,17 @@ sealed class PetForm : Form
         if (now > nextTop)
         {
             nextTop = now + 1500;
-            CheckFullscreen();
             if (!hiddenForFullscreen) Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         }
+        if (now > nextFull) { nextFull = now + 500; CheckFullscreen(); }
         if (now > nextPlat) { nextPlat = now + 700; RefreshPlatforms(); }
         if (now > nextState) { nextState = now + 400; PollState(now); }
+        // A changed login file (Claude Code renewed it) means: ask again right away.
+        if (st.UsageEnabled && now > nextCredCheck)
+        {
+            nextCredCheck = now + 20_000;
+            try { var t = File.GetLastWriteTimeUtc(UsageService.CredentialsPath); if (credStamp != default && t != credStamp) nextUsage = 0; credStamp = t; } catch { }
+        }
         if (st.UsageEnabled && now > nextUsage) FetchUsage(now);
         if (now > nextLocal && !scanning) ScanLocal(now);
         if (now > nextAlive) { nextAlive = now + 3_600_000; AppPaths.LogLine("Still running, limit request: " + (st.UsageEnabled ? usage.Status : "off") + ", hidden: " + hiddenForFullscreen); }
@@ -337,9 +346,18 @@ sealed class PetForm : Form
     void FetchUsage(double now)
     {
         nextUsage = now + 300_000;
+        if (fetching) return;
+        fetching = true;
         Task.Run(async () =>
         {
             var u = await UsageService.FetchAsync();
+            // Expired login (normal after a restart when only the desktop app is used): let Claude Code renew it, then ask again.
+            if (u.Expired && DateTime.UtcNow - lastRenew > TimeSpan.FromMinutes(30))
+            {
+                lastRenew = DateTime.UtcNow;
+                if (UsageService.RenewLogin()) u = await UsageService.FetchAsync();
+            }
+            fetching = false;
             if (!IsHandleCreated) { AppPaths.LogLine("Limit request finished, but the window is gone: " + u.Status); return; }
             BeginInvoke(new Action(() =>
             {
@@ -384,19 +402,11 @@ sealed class PetForm : Form
         });
     }
 
+    // Hidden while a fullscreen window is the top window on Clawd's screen, no matter which window has the focus
+    // (a fullscreen video on this screen stays fullscreen while you work on the other one).
     void CheckFullscreen()
     {
-        bool full = false;
-        var fg = Native.GetForegroundWindow();
-        if (fg != IntPtr.Zero && fg != Handle && fg != Native.GetShellWindow())
-        {
-            string cls = Native.ClassOf(fg);
-            if (cls != "Progman" && cls != "WorkerW" && Native.GetWindowRect(fg, out var r))
-            {
-                var sb = TargetScreen().Bounds;
-                full = r.Left <= sb.Left && r.Top <= sb.Top && r.Right >= sb.Right && r.Bottom >= sb.Bottom;
-            }
-        }
+        bool full = WindowScanner.FullscreenOnTop(TargetScreen().Bounds, Environment.ProcessId);
         if (full == hiddenForFullscreen) return;
         hiddenForFullscreen = full;
         if (full) Hide(); else { fullRedraw = true; viewMoved = true; Show(); }

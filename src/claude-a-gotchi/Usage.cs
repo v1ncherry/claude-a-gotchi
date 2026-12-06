@@ -10,6 +10,7 @@ sealed class UsageInfo
     public DateTimeOffset? FiveReset;
     public double? Week;
     public string Status = "not asked yet";
+    public bool Expired;   // the stored login is too old; Claude Code can renew it
 }
 
 static class UsageService
@@ -23,7 +24,7 @@ static class UsageService
         var u = new UsageInfo();
         try
         {
-            string path = Path.Combine(AppPaths.ClaudeDir, ".credentials.json");
+            string path = CredentialsPath;
             if (!File.Exists(path)) { u.Status = "no Claude Code login found"; return u; }
             string token;
             using (var doc = JsonDocument.Parse(File.ReadAllText(path)))
@@ -32,7 +33,7 @@ static class UsageService
                 token = o.GetProperty("accessToken").GetString();
                 if (o.TryGetProperty("expiresAt", out var e) && e.ValueKind == JsonValueKind.Number &&
                     DateTimeOffset.FromUnixTimeMilliseconds(e.GetInt64()) < DateTimeOffset.UtcNow)
-                { u.Status = "login expired, start Claude Code once"; return u; }
+                { u.Status = "login expired"; u.Expired = true; return u; }
             }
             using var req = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -40,7 +41,7 @@ static class UsageService
             req.Headers.UserAgent.ParseAdd(AppInfo.Name + "/" + AppInfo.VersionText);
             using var res = await Http.SendAsync(req);
             string body = await res.Content.ReadAsStringAsync();
-            if (!res.IsSuccessStatusCode) { u.Status = "request failed (" + (int)res.StatusCode + ")"; return u; }
+            if (!res.IsSuccessStatusCode) { u.Status = "request failed (" + (int)res.StatusCode + ")"; u.Expired = (int)res.StatusCode == 401; return u; }
             using var j = JsonDocument.Parse(body);
             (u.FiveHour, u.FiveReset) = Read(j.RootElement, "five_hour");
             (u.Week, _) = Read(j.RootElement, "seven_day");
@@ -48,6 +49,47 @@ static class UsageService
         }
         catch (Exception ex) { u.Status = "request failed (" + ex.GetType().Name + ")"; }
         return u;
+    }
+
+    public static string CredentialsPath => Path.Combine(AppPaths.ClaudeDir, ".credentials.json");
+
+    // The Claude desktop app signs Claude Code in by itself and never updates ~/.claude/.credentials.json,
+    // so after a restart the stored login is usually expired. Running "claude -p /usage" lets Claude Code renew
+    // its own login (it is a local command: nothing is sent to the model). Needs the Claude Code CLI.
+    public static bool RenewLogin()
+    {
+        string exe = FindClaudeCli();
+        if (exe == null) { AppPaths.LogLine("Login expired and the Claude Code CLI was not found"); return false; }
+        try
+        {
+            var before = File.Exists(CredentialsPath) ? File.GetLastWriteTimeUtc(CredentialsPath) : DateTime.MinValue;
+            var psi = new System.Diagnostics.ProcessStartInfo(exe)
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            };
+            psi.ArgumentList.Add("-p");
+            psi.ArgumentList.Add("/usage");
+            using var p = System.Diagnostics.Process.Start(psi);
+            p.StandardOutput.ReadToEndAsync();
+            p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(90_000)) { try { p.Kill(true); } catch { } }
+            bool renewed = File.Exists(CredentialsPath) && File.GetLastWriteTimeUtc(CredentialsPath) > before;
+            AppPaths.LogLine("Asked Claude Code to renew its login: " + (renewed ? "renewed" : "no change"));
+            return renewed;
+        }
+        catch (Exception ex) { AppPaths.LogLine("Renewing the login failed: " + ex.Message); return false; }
+    }
+
+    static string FindClaudeCli()
+    {
+        string local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin", "claude.exe");
+        if (File.Exists(local)) return local;
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
+        {
+            try { string c = Path.Combine(dir.Trim(), "claude.exe"); if (File.Exists(c)) return c; } catch { }
+        }
+        return null;
     }
 
     static (double?, DateTimeOffset?) Read(JsonElement root, string name)

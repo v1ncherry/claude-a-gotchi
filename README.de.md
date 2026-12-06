@@ -93,7 +93,7 @@ Woher die Zahlen kommen:
 
 - **Hooks:** Claude Code startet `claude-a-gotchi.exe --hook <Ereignis>`, wenn du etwas abschickst, nach Werkzeugaufrufen, bei Benachrichtigungen und wenn es fertig ist. Der Hook behält nur das Ereignis, den Arbeitsordner und ob ein Werkzeug einen Fehler gemeldet hat, und schreibt das nach `%USERPROFILE%\.claude-a-gotchi\state.json`. Ein Aufruf dauert etwa 60 ms.
 - **Lokale Protokolle** werden nur auf deinem Rechner gelesen. Nichts daraus verlässt ihn.
-- **Netzwerk:** Ist *Limit genau anzeigen* an, geht alle 5 Minuten eine Anfrage mit deinem Claude-Code-Token an `api.anthropic.com`. Einmal am Tag fragt die App bei der öffentlichen GitHub-API, ob es eine neue Version gibt. Sonst nichts, keine Statistik, keine Telemetrie.
+- **Netzwerk:** Ist *Limit genau anzeigen* an, geht alle 5 Minuten eine Anfrage mit deinem Claude-Code-Token an `api.anthropic.com`. Ist dein gespeicherter Claude-Code-Login abgelaufen (normal nach einem Neustart, wenn du nur die Desktop-App nutzt), startet Clawd im Hintergrund `claude -p /usage`, höchstens alle 30 Minuten, damit Claude Code seinen Login selbst erneuert. Das ist ein lokaler Claude-Code-Befehl, an das Modell geht dabei nichts. Einmal am Tag fragt die App bei der öffentlichen GitHub-API, ob es eine neue Version gibt. Sonst nichts, keine Statistik, keine Telemetrie.
 - **Deine Claude-Code-Einstellungen:** Die Hooks werden in `~/.claude/settings.json` eingetragen, eine Sicherung liegt daneben als `settings.json.claude-a-gotchi-backup`. Geändert oder entfernt werden nur Clawds eigene Einträge.
 
 ## Eigenes Kostüm bauen

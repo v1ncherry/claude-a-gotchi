@@ -26,6 +26,9 @@ static class Program
                 try { HookBridge.Install(Arg(1, AppInfo.ExePath)); return 0; } catch { return 1; }
             case "--uninstall-hooks":
                 try { HookBridge.Uninstall(); return 0; } catch { return 1; }
+            // Lets Claude Code renew its stored login, as Clawd does by itself when it finds it expired.
+            case "--renew-login":
+                return UsageService.RenewLogin() ? 0 : 1;
             case "--autostart":
                 try { Autostart.Set(Arg(1) == "on"); return 0; } catch { return 1; }
             // Tools for contributors and the build (see CONTRIBUTING.md); they print to the console.
