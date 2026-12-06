@@ -51,6 +51,7 @@ sealed class PetForm : Form
     int W, H, k = 3;
     double s = 1, bedL, standX, last, homeL, homeR, homeTop;
     bool Left => st.Side == "left";      // home corner: bottom left instead of bottom right
+    int barH;                            // taskbar height in pixels (taskbar mode)
     bool inBar;                          // taskbar mode is active (a taskbar was found at the bottom of the screen)
     bool BedOn => st.ShowBed && !inBar;
     Rectangle prevDirty;
@@ -232,6 +233,7 @@ sealed class PetForm : Form
             // Taskbar mode: the area is the taskbar strip plus some room above it for hats and particles.
             // Clawd is always mini here, his feet stand a few pixels above the bottom edge.
             int barTop = wa.Bottom, room = (int)(40 * s);
+            barH = sc.Bounds.Bottom - barTop;
             area = Rectangle.FromLTRB(sc.Bounds.Left, barTop - room, sc.Bounds.Right, sc.Bounds.Bottom - (int)Math.Round(4 * s));
             trayX = Native.TrayLeft(sc.Bounds) - area.Left;
             if (trayX <= 0 || trayX > area.Width) trayX = area.Width - (int)(320 * s);
@@ -251,9 +253,9 @@ sealed class PetForm : Form
         double edge = 12 * k + 8 * s;
         if (inBar)
         {
-            // Plate just left of the clock and tray icons; Clawd may roam the whole bar up to it.
-            bedL = trayX - 33 * k - 10 * s;
-            standX = bedL - 24 * k;
+            // Bars on the left, just after the weather widget; Clawd roams between them and the tray icons.
+            bedL = Math.Round(200 * s + 11 * k);
+            standX = trayX - 24 * k;
             homeL = 12 * k;
             homeR = W - 12 * k;
         }
@@ -273,7 +275,7 @@ sealed class PetForm : Form
         }
         homeTop = Math.Min(H, 560 * s);
         // Without a bed he still keeps clear of the plate, which stands where the bed was.
-        double fx1 = inBar ? edge : Left ? (BedOn ? standX : bedL + 46 * k) : edge;
+        double fx1 = inBar ? bedL + 33 * k + 24 * k : Left ? (BedOn ? standX : bedL + 46 * k) : edge;
         double fx2 = inBar ? standX : !Left ? (BedOn ? standX : bedL - 24 * k) : W - edge;
         plats["floor"] = new Platform { Id = "floor", H = 0, X1 = fx1, X2 = fx2, Home = true };
         fullRedraw = true;
@@ -909,11 +911,12 @@ sealed class PetForm : Form
         int bx = (int)bedL, by = H - 30 * k;
         string emo = Emotion(now);
         var lim = Limits();
-        if (!BedOn) by = H + k;   // no bed: the plate stands on the floor in the corner
+        if (inBar) by = H + (int)Math.Round(4 * s) - barH / 2 + 9 * k;   // taskbar: bars centered in the bar (their middle is 9 pixels above by)
+        else if (!BedOn) by = H + k;   // no bed: the plate stands on the floor in the corner
         else if (Lying) art.BedWithClawd(bx, by, (int)Math.Round(bedT), emo, now);
         else art.Bed(bx, by, (int)Math.Round(bedT), null);
         var gl = Glass(now);
-        art.LimitBars(bx, by, lim.P5, lim.PW, null, BedOn ? null : "wood", st.ShowHourglass, gl.P, gl.Flip, now);
+        art.LimitBars(bx, by, lim.P5, lim.PW, null, BedOn ? null : "wood", st.ShowHourglass, gl.P, gl.Flip, now, bare: inBar);
         if (!Lying)
         {
             string pose = held ? "held" : flying ? "air" : jump != null && jump.T < 0 ? "squash" : jump != null ? "air" : now < squashUntil ? "squash" : ss == "floorSleep" || (act == "sit" && ss == "awake") ? "sit" : "stand";

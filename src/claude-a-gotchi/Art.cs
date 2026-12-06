@@ -195,7 +195,7 @@ sealed class Art
     // Two small pixel bars above the bed: 5 hours and 7 days. null = unknown.
     // style "text": with labels and percent, "bars": bars only. Optionally the hourglass (glassP = 0..1 elapsed).
     public void LimitBars(int bx, int by, double? p5, double? pw, string style = null, string frame = null,
-                          bool showGlass = false, double glassP = 1, double glassFlip = 1e9, double now = 0)
+                          bool showGlass = false, double glassP = 1, double glassFlip = 1e9, double now = 0, bool bare = false)
     {
         frame ??= St.BedFrame;
         style ??= St.BarStyle;
@@ -208,9 +208,12 @@ sealed class Art
         if (text && showGlass) { px0 = -11; pw0 = 44; labelX = -9; barX = -1; barW = 11; numRight = 21; glassX = 23; }
         else if (text) { px0 = -3; pw0 = 36; labelX = -1; barX = 7; barW = 13; numRight = 31; }
         else { px0 = -1; pw0 = 32; barX = 1; barW = showGlass ? 19 : 28; glassX = 21; }
-        // Plate with rounded pixel corners
-        R(px0 + 1, top, pw0 - 2, 1, edge); R(px0, top + 1, pw0, ph0 - 2, edge); R(px0 + 1, top + ph0 - 1, pw0 - 2, 1, edge);
-        R(px0 + 1, top + 1, pw0 - 2, ph0 - 2, plate);
+        // Plate with rounded pixel corners (bare: no plate, only bars and text, e.g. inside the taskbar)
+        if (!bare)
+        {
+            R(px0 + 1, top, pw0 - 2, 1, edge); R(px0, top + 1, pw0, ph0 - 2, edge); R(px0 + 1, top + ph0 - 1, pw0 - 2, 1, edge);
+            R(px0 + 1, top + 1, pw0 - 2, ph0 - 2, plate);
+        }
 
         void Text(int x, int y, string s, Color c)
         {

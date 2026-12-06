@@ -13,7 +13,7 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>1.2.0</Version>
+    <Version>1.2.2</Version>
     <Product>claude-a-gotchi</Product>
     <Description>A tiny pixel desk pet for Claude Code</Description>
     <Copyright>MIT License, v1ncherry</Copyright>
