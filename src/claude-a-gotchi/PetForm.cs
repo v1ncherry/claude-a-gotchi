@@ -254,7 +254,9 @@ sealed class PetForm : Form
         if (inBar)
         {
             // Bars on the left, just after the weather widget; Clawd roams between them and the tray icons.
-            bedL = Math.Round(200 * s + 11 * k);
+            // The leftmost visible pixel depends on the style (labels, bars only), so it lines up right after the weather (the widget ends about 94 px from the left at 100 %).
+            int firstPx = st.BarStyle != "bars" ? (st.ShowHourglass ? -9 : -1) : 1;
+            bedL = Math.Round(104 * s - firstPx * k);
             standX = trayX - 24 * k;
             homeL = 12 * k;
             homeR = W - 12 * k;
