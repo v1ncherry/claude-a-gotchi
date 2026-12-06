@@ -99,7 +99,7 @@ static class WindowScanner
     static readonly HashSet<string> SkipClasses = new()
     { "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Progman", "WorkerW", "Windows.UI.Core.CoreWindow" };
 
-    public static List<Edge> Scan(IntPtr self, Rectangle fb, int minClear, int minAbove, int rightLimit, int minWidth)
+    public static List<Edge> Scan(IntPtr self, Rectangle fb, int minClear, int minAbove, int leftLimit, int rightLimit, int minWidth)
     {
         var wins = new List<(IntPtr h, Rectangle r)>();
         Native.EnumWindows((h, _) =>
@@ -128,7 +128,7 @@ static class WindowScanner
             var (h, r) = wins[i];
             int top = r.Top;
             if (top < fb.Top + minClear || top > fb.Bottom - minAbove) continue;
-            int a = Math.Max(r.Left, fb.Left), b = Math.Min(r.Right, rightLimit);
+            int a = Math.Max(r.Left, Math.Max(fb.Left, leftLimit)), b = Math.Min(r.Right, rightLimit);
             if (b - a < minWidth) continue;
             var segs = new List<(int a, int b)> { (a, b) };
             // Parts covered by windows in front do not count.

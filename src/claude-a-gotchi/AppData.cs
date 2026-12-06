@@ -62,6 +62,8 @@ sealed class Settings
     public string Pillow { get; set; } = "lavender";
     public string BarStyle { get; set; } = "text";       // "text" = labels and percent, "bars" = bars only
     public bool ShowHourglass { get; set; } = true;
+    public bool ShowBed { get; set; } = true;            // without bed he naps on the spot and the plate stands on the floor
+    public string Side { get; set; } = "right";         // home corner: "right" or "left"
     public int SadAt { get; set; } = 90;                 // from this % of the 5-hour limit he cries and sweats (100 = never)
     public string ScreenName { get; set; } = "";
     public bool UsageEnabled { get; set; } = false;      // exact limits via the unofficial endpoint, only after consent

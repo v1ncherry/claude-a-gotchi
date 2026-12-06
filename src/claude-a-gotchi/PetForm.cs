@@ -49,7 +49,9 @@ sealed class PetForm : Form
     bool viewMoved = true; // window moved or resized: send everything with the next frame
 
     int W, H, k = 3;
-    double s = 1, bedL, standX, last, homeL, homeTop;
+    double s = 1, bedL, standX, last, homeL, homeR, homeTop;
+    bool Left => st.Side == "left";      // home corner: bottom left instead of bottom right
+    bool BedOn => st.ShowBed;
     Rectangle prevDirty;
     bool fullRedraw = true;
     Rectangle area;   // whole work area of the screen (screen coordinates)
@@ -164,7 +166,7 @@ sealed class PetForm : Form
     {
         base.OnLoad(e);
         DoLayout();
-        px = Floor.X2 - 50 * s;
+        px = HomeX();
         try
         {
             if (File.Exists(AppPaths.State))
@@ -226,11 +228,26 @@ sealed class PetForm : Form
         bg = Graphics.FromImage(buf);
         bg.Clear(Color.Transparent);
         art.G = bg;
-        bedL = Math.Round(W - 24 * s - 30 * k);
-        standX = bedL - 13 * k;
-        homeL = Math.Max(12 * k, W - 640 * s + 12 * k);
+        // Bed (or, without bed, the limit plate) sits in the home corner; Clawd stands next to it before hopping in.
+        double edge = 12 * k + 8 * s;
+        if (Left)
+        {
+            bedL = Math.Round(24 * s + 11 * k);
+            standX = bedL + 43 * k;
+            homeL = 12 * k;
+            homeR = Math.Min(W - 12 * k, 640 * s - 12 * k);
+        }
+        else
+        {
+            bedL = Math.Round(W - 24 * s - 30 * k);
+            standX = bedL - 13 * k;
+            homeL = Math.Max(12 * k, W - 640 * s + 12 * k);
+            homeR = W - 12 * k;
+        }
         homeTop = Math.Min(H, 560 * s);
-        plats["floor"] = new Platform { Id = "floor", H = 0, X1 = 12 * k + 8 * s, X2 = standX, Home = true };
+        // Without a bed he still keeps clear of the plate, which stands where the bed was.
+        double fx1 = Left ? (BedOn ? standX : bedL + 46 * k) : edge, fx2 = !Left ? (BedOn ? standX : bedL - 24 * k) : W - edge;
+        plats["floor"] = new Platform { Id = "floor", H = 0, X1 = fx1, X2 = fx2, Home = true };
         fullRedraw = true;
         view = Rectangle.Empty;
         ApplyView(HomeView());
@@ -238,8 +255,14 @@ sealed class PetForm : Form
         if (plat == "floor") px = Math.Clamp(px, Floor.X1, Math.Max(Floor.X1, Floor.X2));
     }
 
-    Rectangle HomeView() => Rectangle.FromLTRB(
-        Math.Max(0, W - (int)(640 * s) - 24 * k), Math.Max(0, H - (int)homeTop - 48 * k), W, H);
+    Rectangle HomeView()
+    {
+        int top = Math.Max(0, H - (int)homeTop - 48 * k), wd = (int)(640 * s) + 24 * k;
+        return Left ? Rectangle.FromLTRB(0, top, Math.Min(W, wd), H) : Rectangle.FromLTRB(Math.Max(0, W - wd), top, W, H);
+    }
+
+    // Where he starts and returns to: a bit away from the bed, towards the middle of the screen.
+    double HomeX() => Left ? Floor.X1 + 50 * s : Floor.X2 - 50 * s;
 
     void ApplyView(Rectangle v)
     {
@@ -253,8 +276,10 @@ sealed class PetForm : Form
     void RefreshPlatforms()
     {
         var fb = area;
-        int rightLimit = fb.Left + (int)(bedL - 4 * s);
-        var edges = WindowScanner.Scan(Handle, fb, 34 * k, (int)(40 * s), rightLimit, 26 * k);
+        // Window edges between the screen side and the bed corner (the plate needs that space too).
+        int leftLimit = Left ? fb.Left + (int)(bedL + 34 * k + 4 * s) : fb.Left;
+        int rightLimit = Left ? fb.Right : fb.Left + (int)(bedL - 4 * s);
+        var edges = WindowScanner.Scan(Handle, fb, 34 * k, (int)(40 * s), leftLimit, rightLimit, 26 * k);
         var seen = new HashSet<string> { "floor" };
         foreach (var e in edges)
         {
@@ -267,7 +292,7 @@ sealed class PetForm : Form
                 ph = h;
             }
             double x1 = e.A - fb.Left + 12 * k, x2 = e.B - fb.Left - 12 * k;
-            plats[id] = new Platform { Id = id, H = h, X1 = x1, X2 = x2, Work = e.Work, WinLeft = e.WinLeft, Home = x2 >= homeL + 20 * s && h <= homeTop };
+            plats[id] = new Platform { Id = id, H = h, X1 = x1, X2 = x2, Work = e.Work, WinLeft = e.WinLeft, Home = x2 >= homeL + 20 * s && x1 <= homeR - 20 * s && h <= homeTop };
         }
         foreach (var id in plats.Keys.Where(x => !seen.Contains(x)).ToList()) plats.Remove(id);
         if (jump == null && !held && !flying && ss == "awake" && plat != "floor")
@@ -340,7 +365,7 @@ sealed class PetForm : Form
 
         bool busy = held || flying || jump != null || act == "walk" || parts.Count > 0 || ss == "toBed" || ss == "tuck" || ss == "untuck"
                     || inPet || mode != "idle" || (ovE != null && now < ovUntil) || now < squashUntil || now < stretchUntil;
-        timer.Interval = busy ? 16 : (ss == "sleep" ? 100 : 66);
+        timer.Interval = busy ? 16 : (ss == "sleep" || ss == "floorSleep" ? 100 : 66);
     }
 
     void FetchUsage(double now)
@@ -459,7 +484,7 @@ sealed class PetForm : Form
         if (ovE != null && now < ovUntil) return ovE;
         if (held) return "happy";
         if (flying) return "surprised";
-        if (ss == "sleep") return "sleep";
+        if (ss == "sleep" || ss == "floorSleep") return "sleep";
         if (ss == "tuck") return tuckT > 0.55 ? "sleep" : "tired";
         if (ss != "awake") return "tired";
         if (inPet && hoverStart > 0 && now - hoverStart > 1200) return "love";
@@ -507,6 +532,7 @@ sealed class PetForm : Form
         double r = rng.NextDouble();
         // Put down somewhere else? Sooner or later he walks back home to the corner.
         if (plat == "floor" && px < homeL) { act = "walk"; walkTo = homeL + rng.NextDouble() * 60 * s; return; }
+        if (plat == "floor" && px > homeR) { act = "walk"; walkTo = homeR - rng.NextDouble() * 60 * s; return; }
         if (!p.Home && r < 0.35) { Fall(); act = "stand"; actT = 2000; return; }
         if (r < 0.42) { act = "stand"; actT = 2500 + rng.NextDouble() * 4000; return; }
         if (r < 0.68) { act = "walk"; walkTo = Math.Clamp(px + (rng.NextDouble() < .5 ? -1 : 1) * (20 + rng.NextDouble() * 60) * s, p.X1, Math.Max(p.X1, p.X2)); return; }
@@ -514,8 +540,9 @@ sealed class PetForm : Form
         var c = plats.Values.Where(x => x.Ok && x.Home && x.Id != plat && Math.Abs(x.H - ph) <= 320 * s).ToList();
         if (c.Count == 0) { act = "stand"; actT = 2000; return; }
         var to = c[rng.Next(c.Count)];
-        double lo = Math.Max(to.X1, homeL);
-        StartJump(Math.Clamp(px + (rng.NextDouble() - .5) * 90 * s, Math.Min(lo, to.X2), to.X2), to.Id);
+        double lo = Math.Max(to.X1, homeL), hi = Math.Min(to.X2, homeR);
+        if (hi < lo) { act = "stand"; actT = 2000; return; }
+        StartJump(Math.Clamp(px + (rng.NextDouble() - .5) * 90 * s, lo, hi), to.Id);
         act = "stand"; actT = 2500 + rng.NextDouble() * 3000;
     }
 
@@ -554,6 +581,7 @@ sealed class PetForm : Form
         if (now > nextFx)
         {
             if (ss == "sleep") { parts.Add(new Particle { T = "z", X = bedL + 24 * k, H = 26 * k, Vx = 0.015 * s, Vh = 0.02 * s, Life = 2000 }); nextFx = now + 1100; }
+            else if (ss == "floorSleep") { parts.Add(new Particle { T = "z", X = px + 8 * k, H = ph + 16 * k, Vx = 0.015 * s, Vh = 0.02 * s, Life = 2000 }); nextFx = now + 1100; }
             else if (ss == "awake" && inPet && hoverStart > 0 && now - hoverStart > 1200)
             { parts.Add(new Particle { T = "heart", X = px + (rng.NextDouble() * 12 - 6) * k, H = ph + 18 * k, Vx = (rng.NextDouble() - .5) * 0.01 * s, Vh = 0.03 * s, Life = 1400 }); nextFx = now + 450; }
             else nextFx = now + 150;
@@ -565,6 +593,16 @@ sealed class PetForm : Form
     void StepNormal(double dt, double now)
     {
         bool want = WantSleep;
+        // Without a bed he naps where he is (sitting, eyes closed) and simply wakes up there.
+        if (!BedOn)
+        {
+            if (Lying) { ss = "awake"; px = standX; ph = 0; plat = "floor"; jump = null; }
+            if (ss is "toBed" or "hopIn" or "hopOut" or "tuck" or "untuck") ss = "awake";
+            if (ss == "awake" && want && jump == null) { ss = "floorSleep"; act = "sit"; }
+            if (ss == "floorSleep" && !want) { ss = "awake"; stretchUntil = now + 1000; SetEmo("happy", 1500, now); act = "stand"; actT = 2500; }
+            if (ss == "floorSleep") { if (jump != null) UpdJump(dt, now); return; }
+        }
+        else if (ss == "floorSleep") ss = "awake";
         if (ss == "awake" && want && jump == null) ss = "toBed";
         if (ss == "toBed")
         {
@@ -650,7 +688,7 @@ sealed class PetForm : Form
         if (flyVh >= 0) return;
 
         double bedTop = 6 * k;
-        if (px >= bedL + 3 * k && px <= bedL + 27 * k && prevH >= bedTop && ph <= bedTop) { LandBed(now); return; }
+        if (BedOn && px >= bedL + 3 * k && px <= bedL + 27 * k && prevH >= bedTop && ph <= bedTop) { LandBed(now); return; }
         foreach (var p in plats.Values.OrderByDescending(p => p.H))
             if (p.Ok && p.Id != "floor" && prevH >= p.H && ph <= p.H && px >= p.X1 - 6 * k && px <= p.X2 + 6 * k) { Land(p, now); return; }
         if (ph <= 0) Land(Floor, now);
@@ -713,6 +751,8 @@ sealed class PetForm : Form
 
     void OnUp(object sender, MouseEventArgs e)
     {
+        // Right click on Clawd (or his bed): settings window
+        if (e.Button == MouseButtons.Right && !held) { OpenStudio(2); return; }
         if (e.Button != MouseButtons.Left) return;
         bool was = mouseIsDown;
         mouseIsDown = false;
@@ -759,7 +799,7 @@ sealed class PetForm : Form
         double now = Now;
         clicks.RemoveAll(c => now - c > 2500);
         clicks.Add(now);
-        if (Lying) { SetEmo("tired", 900, now); return; }
+        if (Lying || ss == "floorSleep") { SetEmo("tired", 900, now); return; }
         if (ss != "awake") return;
         if (clicks.Count >= 4)
         {
@@ -772,7 +812,7 @@ sealed class PetForm : Form
 
     void OpenPanelAtBed()
     {
-        int top = (st.BedFrame == "canopy" ? 64 : 49) * k;
+        int top = (!BedOn ? 19 : st.BedFrame == "canopy" ? 64 : 49) * k;
         TogglePanel(new Point(area.Left + (int)(bedL + 15 * k), area.Top + H - top));
     }
 
@@ -832,13 +872,14 @@ sealed class PetForm : Form
         int bx = (int)bedL, by = H - 30 * k;
         string emo = Emotion(now);
         var lim = Limits();
-        if (Lying) art.BedWithClawd(bx, by, (int)Math.Round(bedT), emo, now);
+        if (!BedOn) by = H + k;   // no bed: the plate stands on the floor in the corner
+        else if (Lying) art.BedWithClawd(bx, by, (int)Math.Round(bedT), emo, now);
         else art.Bed(bx, by, (int)Math.Round(bedT), null);
         var gl = Glass(now);
-        art.LimitBars(bx, by, lim.P5, lim.PW, null, null, st.ShowHourglass, gl.P, gl.Flip, now);
+        art.LimitBars(bx, by, lim.P5, lim.PW, null, BedOn ? null : "wood", st.ShowHourglass, gl.P, gl.Flip, now);
         if (!Lying)
         {
-            string pose = held ? "held" : flying ? "air" : jump != null && jump.T < 0 ? "squash" : jump != null ? "air" : now < squashUntil ? "squash" : (act == "sit" && ss == "awake") ? "sit" : "stand";
+            string pose = held ? "held" : flying ? "air" : jump != null && jump.T < 0 ? "squash" : jump != null ? "air" : now < squashUntil ? "squash" : ss == "floorSleep" || (act == "sit" && ss == "awake") ? "sit" : "stand";
             bool walking = held || (jump == null && !flying && ((ss == "awake" && act == "walk" && !PanelOpen) || ss == "toBed"));
             art.Clawd((int)Math.Round(px), H - (int)Math.Round(ph), new DrawOpts
             {
@@ -941,6 +982,15 @@ sealed class PetForm : Form
 
     public void Relayout() { DoLayout(); }
 
+    // After switching the corner or the bed: start again at home.
+    public void Rehome()
+    {
+        plat = "floor"; jump = null; held = false; flying = false; ph = 0;
+        if (Lying || ss != "awake") { ss = "awake"; tuckT = 0; }
+        DoLayout();
+        px = HomeX();
+    }
+
     public void UsageToggled() { if (st.UsageEnabled) nextUsage = 0; }
 
     public void ChangeScreen(string device)
@@ -948,7 +998,7 @@ sealed class PetForm : Form
         st.ScreenName = device; st.Save();
         plat = "floor"; jump = null; held = false; flying = false; ph = 0;
         DoLayout();
-        px = Floor.X2 - 50 * s;
+        px = HomeX();
     }
 
     public void OpenStudio(int tab)

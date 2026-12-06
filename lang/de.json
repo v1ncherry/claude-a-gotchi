@@ -78,6 +78,11 @@
   "bed.textAndPercent": "Text und Prozent",
   "bed.barsOnly": "Nur Balken",
   "bed.hourglass": "Sanduhr",
+  "bed.show": "Bett anzeigen",
+  "bed.showDesc": "Aus: Clawd schläft im Sitzen, das Schild steht auf dem Boden.",
+  "look.side": "Wo Clawd wohnt",
+  "look.left": "Unten links",
+  "look.right": "Unten rechts",
 
   "settings.hooks": "Auf Claude Code reagieren",
   "settings.hooksDesc": "Hooks in Claude Code, wirkt ab der nächsten Sitzung.",

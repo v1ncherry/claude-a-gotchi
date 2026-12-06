@@ -203,6 +203,11 @@ sealed class StudioForm : PaintedForm
         int sel2 = Array.IndexOf(SizeOrder, St.Size);
         Segmented(g, new RectangleF(x0, y, cw, S(38)), SizeOrder.Select(s => Loc.T("size." + s)).ToArray(), sel2,
             i => { St.Size = SizeOrder[i]; Changed(); pet.Relayout(); });
+        y += S(38) + S(16);
+
+        Section(g, Loc.T("look.side"), x0, ref y, cw);
+        Segmented(g, new RectangleF(x0, y, cw, S(38)), new[] { Loc.T("look.left"), Loc.T("look.right") }, St.Side == "left" ? 0 : 1,
+            i => { St.Side = i == 0 ? "left" : "right"; Changed(); pet.Rehome(); });
         y += S(38) + S(14);
 
         Link(g, Loc.T("look.ownCostumes"), x0, y, Theme.Accent, OpenCostumeFolder);
@@ -288,6 +293,12 @@ sealed class StudioForm : PaintedForm
         var tl = new RectangleF(x0 + segW + S(16), y, S(80), S(38));
         Ui.Text(g, Loc.T("bed.hourglass"), Ui.F(S(12.5f)), Theme.Text, tl);
         Toggle(g, new RectangleF(x0 + cw - S(44), y + S(8), S(44), S(22)), St.ShowHourglass, () => { St.ShowHourglass = !St.ShowHourglass; Changed(); });
+        y += S(38) + S(18);
+
+        // Bed on the desktop at all (it can take a lot of room on small screens)
+        Ui.Text(g, Loc.T("bed.show"), Ui.F(S(12.5f), true), Theme.Text, new RectangleF(x0, y, cw - S(60), S(20)));
+        Ui.Text(g, Loc.T("bed.showDesc"), Ui.F(S(11.5f)), Theme.Muted, new RectangleF(x0, y + S(20), cw - S(60), S(18)));
+        Toggle(g, new RectangleF(x0 + cw - S(44), y + S(8), S(44), S(22)), St.ShowBed, () => { St.ShowBed = !St.ShowBed; Changed(); pet.Rehome(); });
     }
 
     void Row(Graphics g, float x0, ref float y, float cw, string title, string desc, bool on, Action toggle)

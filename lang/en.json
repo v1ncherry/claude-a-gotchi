@@ -78,6 +78,11 @@
   "bed.textAndPercent": "Text and percent",
   "bed.barsOnly": "Bars only",
   "bed.hourglass": "Hourglass",
+  "bed.show": "Show the bed",
+  "bed.showDesc": "Off: Clawd naps on the spot and the plate stands on the floor.",
+  "look.side": "Where Clawd lives",
+  "look.left": "Bottom left",
+  "look.right": "Bottom right",
 
   "settings.hooks": "React to Claude Code",
   "settings.hooksDesc": "Hooks in Claude Code, active from the next session.",
