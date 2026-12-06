@@ -35,6 +35,7 @@
 - **Petting and teasing.** Rest the mouse on him and he falls in love. Click him four times in a row and he gets angry.
 - **Quick panel.** Click his bed: your limits, *Open chat* (Claude app), *Open code* (a terminal with `claude` in your last project), customize, sleep, settings.
 - **Stays out of the way.** Clicks pass through everything except Clawd and his bed. He hides when a window goes fullscreen. Mostly he idles in his corner, using about 0.01 % CPU.
+- **Your corner, or the taskbar.** He lives bottom right or bottom left, with or without his bed, or walks around inside the taskbar with the limit bars next to the weather. Right click him for the settings.
 - **English and German**, more languages welcome ([how](CONTRIBUTING.md#translations)).
 
 ## Install

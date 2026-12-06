@@ -35,6 +35,7 @@
 - **Streicheln und ärgern.** Lass die Maus auf ihm liegen, und er verliebt sich. Klick viermal hintereinander, und er wird wütend.
 - **Schnellmenü.** Klick auf sein Bett: deine Limits, *Chat öffnen* (Claude-App), *Code öffnen* (Terminal mit `claude` in deinem letzten Projekt), Anpassen, Schlafen, Einstellungen.
 - **Stört nicht.** Klicks gehen durch alles außer Clawd und sein Bett. Bei Vollbild versteckt er sich. Meist döst er in seiner Ecke und braucht dabei etwa 0,01 % CPU.
+- **Deine Ecke oder die Taskleiste.** Er wohnt unten rechts oder unten links, mit oder ohne Bett, oder läuft in der Taskleiste herum, die Limit-Balken neben dem Wetter. Rechtsklick auf ihn öffnet die Einstellungen.
 - **Deutsch und Englisch**, weitere Sprachen sind willkommen ([so geht's](CONTRIBUTING.md#translations)).
 
 ## Installieren
