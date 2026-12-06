@@ -63,7 +63,7 @@ static class Native
     public const uint ULW_ALPHA = 2;
 
     public const int GWL_EXSTYLE = -20, GWL_STYLE = -16, WS_EX_TOOLWINDOW = 0x80, WS_EX_TOPMOST = 0x8, WS_EX_TRANSPARENT = 0x20;
-    public const long WS_MAXIMIZE = 0x01000000;
+    public const long WS_MAXIMIZE = 0x01000000, WS_CAPTION = 0x00C00000;
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
     public static readonly IntPtr HWND_TOPMOST = new(-1);
     public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
@@ -166,7 +166,9 @@ static class WindowScanner
                 if (!rect.IntersectsWith(screen) || rect.Width < 100 || rect.Height < 60) return true;
                 bool covers = rect.Left <= screen.Left && rect.Top <= screen.Top && rect.Right >= screen.Right && rect.Bottom >= screen.Bottom;
                 long style = Native.GetWindowLongPtr(h, Native.GWL_STYLE).ToInt64();
-                if (covers && (style & Native.WS_MAXIMIZE) != 0) covers = false;          // maximized with a hidden taskbar is not fullscreen
+                // A maximized window with a title bar is a normal window (with a hidden taskbar it covers the screen too).
+                // Without a title bar it is fullscreen: Discord, browsers and other Electron apps keep the maximized flag in F11 mode.
+                if (covers && (style & Native.WS_MAXIMIZE) != 0 && (style & Native.WS_CAPTION) == Native.WS_CAPTION) covers = false;
                 if (!covers && (ex & Native.WS_EX_TOPMOST) != 0) return true;              // small always-on-top window: look further down
                 full = covers; done = true;
                 return false;
